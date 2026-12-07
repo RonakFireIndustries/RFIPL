@@ -1,0 +1,163 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.filter {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 150px;
+}
+
+.filterWide {
+  flex: 1;
+  min-width: 220px;
+}
+
+.filter span {
+  font-size: var(--fs-sm);
+  color: var(--faint);
+  font-weight: 600;
+}
+
+.filter select,
+.filter input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text-h);
+  font-size: var(--fs-md);
+}
+
+.orderNo {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+
+.webTag {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: var(--r-full);
+  background: var(--accent-soft, var(--gray-100));
+  color: var(--accent);
+  font-size: var(--fs-xs, 11px);
+  font-weight: 600;
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.detailGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.sectionTitle {
+  margin: 6px 0 -4px;
+  font-size: var(--fs-md);
+  font-weight: 650;
+  color: var(--text-h);
+}
+
+.tableScroll {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.itemsTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+.itemsTable th,
+.itemsTable td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.itemsTable th {
+  background: var(--surface-alt);
+  color: var(--faint);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.itemsTable tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.right {
+  text-align: right !important;
+  white-space: nowrap;
+}
+
+.itemOptions {
+  display: block;
+  color: var(--faint);
+  font-size: var(--fs-xs, 11px);
+  margin-top: 2px;
+}
+
+.addressGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.addressBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.addressTitle {
+  font-weight: 650;
+  color: var(--text-h);
+  margin-bottom: 4px;
+}
+
+.addressLine {
+  color: var(--gray-600);
+  font-size: var(--fs-sm);
+}
+
+.muted,
+.note {
+  margin: 0;
+  color: var(--gray-600);
+  font-size: var(--fs-sm);
+  white-space: pre-wrap;
+}
+
+@media (max-width: 640px) {
+  .detailGrid,
+  .addressGrid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -56,12 +56,14 @@ import productionConsumptionRoutes from "./routes/productionConsumptionsRoutes.j
 import productionWastageRoutes from "./routes/productionWastageRoutes.js";
 import productionOutputRoutes from "./routes/productionOutputsRoutes.js";
 import finishedStockRoutes from "./routes/finishedStockRoutes.js";
+import customerRoutes from "./routes/customersRoutes.js";
+import salesOrdersRoutes from "./routes/salesOrdersRoutes.js";
+import webhookRoutes from "./routes/webhookRoutes.js";
 
 // Pending inventory modules (tables not created yet):
-// customers, sales orders, dispatches, invoices, customer returns, machines,
-// tools, tool assignments, stock transfers, stock adjustments, damage/loss
-// reports and notification rules.
-// Stock locations are intentionally unused (single-store design).
+// dispatches, invoices, customer returns, machines, tools, tool assignments,
+// stock transfers, stock adjustments, damage/loss reports and notification
+// rules. Stock locations are intentionally unused (single-store design).
 
 dotenv.config();
 
@@ -82,7 +84,13 @@ app.use(cors({
   },
   credentials: true,
 }));
-app.use(express.json());
+// Keep the exact request body so HMAC webhook signatures can be verified.
+app.use(express.json({
+  limit: "2mb",
+  verify: (req, res, buf) => {
+    req.rawBody = buf.toString("utf8");
+  },
+}));
 
 app.get("/", (req, res) => {
   res.send("API is running...");
@@ -151,6 +159,9 @@ app.use("/api/production-consumption", productionConsumptionRoutes);
 app.use("/api/production-wastage", productionWastageRoutes);
 app.use("/api/production-outputs", productionOutputRoutes);
 app.use("/api/finished-stock", finishedStockRoutes);
+app.use("/api/customers", customerRoutes);
+app.use("/api/sales-orders", salesOrdersRoutes);
+app.use("/api/webhooks", webhookRoutes);
 
 const PORT = process.env.PORT || 5000;
 

@@ -9,6 +9,7 @@ const QUICK_ACTIONS = [
   { to: '/inventory/stock', label: 'View Stock', desc: 'Check quantities and low stock', icon: '📊', accent: '#7c3aed' },
   { to: '/inventory/purchasing', label: 'Purchasing & QC', desc: 'Requests, orders, receipts and inspections', icon: '🧾', accent: '#0d9488' },
   { to: '/inventory/production', label: 'Finished Goods & Production', desc: 'Products, BOMs, orders and finished stock', icon: '🏭', accent: '#ea580c' },
+  { to: '/sales-orders', label: 'Sales Orders', desc: 'Orders accepted on ronakfire.com', icon: '🧾', accent: '#2563eb' },
 ];
 
 export default function Dashboard() {

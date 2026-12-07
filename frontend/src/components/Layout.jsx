@@ -40,6 +40,10 @@ const NAV_SECTIONS = [
     ],
   },
   {
+    title: 'Sales',
+    items: [{ to: '/sales-orders', label: 'Sales Orders', icon: 'receipt' }],
+  },
+  {
     title: 'Account',
     items: [{ to: '/settings', label: 'Settings', icon: 'settings' }],
   },

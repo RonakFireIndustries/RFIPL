@@ -2,7 +2,7 @@
 -- RFIPL - FULL DATABASE RESET (DESTRUCTIVE)
 -- ------------------------------------------------------------
 -- Schema: a17590e4_rfipl
--- Wipes every row in every table (77 base tables), then seeds only:
+-- Wipes every row in every table (80 base tables), then seeds only:
 --   * Role : Super Admin
 --   * User : admin@rfipl.com / Admin@12345 (bcrypt hash, cost 10)
 --   * Link : admin user -> Super Admin role
@@ -24,6 +24,7 @@ TRUNCATE TABLE bills_of_materials;
 TRUNCATE TABLE bom_items;
 TRUNCATE TABLE bonus_incentives;
 TRUNCATE TABLE company_settings;
+TRUNCATE TABLE customers;
 TRUNCATE TABLE daily_reports;
 TRUNCATE TABLE daily_report_reviews;
 TRUNCATE TABLE departments;
@@ -85,6 +86,8 @@ TRUNCATE TABLE role_permissions;
 TRUNCATE TABLE salary_components;
 TRUNCATE TABLE salary_structures;
 TRUNCATE TABLE salary_structure_components;
+TRUNCATE TABLE sales_orders;
+TRUNCATE TABLE sales_order_items;
 TRUNCATE TABLE shifts;
 TRUNCATE TABLE shift_week_offs;
 TRUNCATE TABLE statutory_configurations;

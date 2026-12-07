@@ -26,6 +26,7 @@ import InventoryStock from '@/pages/inventory/Stock';
 import InventoryLedger from '@/pages/inventory/Ledger';
 import InventoryPurchasing from '@/pages/inventory/Purchasing';
 import InventoryProduction from '@/pages/inventory/Production';
+import SalesOrders from '@/pages/SalesOrders';
 
 export default function App() {
   return (
@@ -60,6 +61,8 @@ export default function App() {
               <Route path="/inventory/ledger" element={<InventoryLedger />} />
               <Route path="/inventory/purchasing" element={<InventoryPurchasing />} />
               <Route path="/inventory/production" element={<InventoryProduction />} />
+
+              <Route path="/sales-orders" element={<SalesOrders />} />
             </Route>
           </Route>
 
