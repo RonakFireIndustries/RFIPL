@@ -72,7 +72,7 @@ export default function PayrollPeriodsTab() {
   const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
   const columns = [
-    { key: 'NAME', label: 'Period' },
+    { key: 'name', label: 'Period' },
     { key: 'monthNumber', label: 'Month', width: '90px', render: (v) => monthNames[v - 1] },
     { key: 'yearNumber', label: 'Year', width: '80px' },
     { key: 'startDate', label: 'Start', width: '110px', render: (v) => v?.split('T')[0] },

@@ -1,55 +1,105 @@
-import { useState, useEffect, useCallback } from 'react';
+﻿import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { getPayrollPeriods } from '@/api/payrollPeriods';
 import { getEmployees } from '@/api/dropdowns';
-import { getPayrolls, createPayroll, generatePayroll, updatePayrollStatus, deletePayroll, getPayroll } from '@/api/payroll';
+import { getPayrolls, generatePayroll, updatePayrollStatus, deletePayroll, getPayroll } from '@/api/payroll';
 import Table from '@/components/ui/Table';
-import Modal from '@/components/ui/Modal';
 import Drawer from '@/components/ui/Drawer';
-import FormField from '@/components/ui/FormField';
 import styles from '@/pages/ModulePage.module.css';
 
 export default function PayrollManagementTab() {
   const { accessToken } = useAuth();
   const [periods, setPeriods] = useState([]);
-  const [employees, setEmployees] = useState([]);
   const [periodId, setPeriodId] = useState('');
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [createOpen, setCreateOpen] = useState(false);
-  const [genOpen, setGenOpen] = useState(false);
-  const [genEmployeeId, setGenEmployeeId] = useState('');
-  const [genError, setGenError] = useState('');
-  const [genSubmitting, setGenSubmitting] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [genMessage, setGenMessage] = useState('');
   const [detailOpen, setDetailOpen] = useState(false);
   const [detail, setDetail] = useState(null);
-  const [form, setForm] = useState({});
-  const [error, setError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
 
   const loadPeriods = useCallback(async () => {
     try { setPeriods(await getPayrollPeriods(accessToken)); } catch { /* empty */ }
   }, [accessToken]);
 
-  const loadEmployees = useCallback(async () => {
-    try { setEmployees(await getEmployees(accessToken)); } catch { /* empty */ }
+  useEffect(() => { loadPeriods(); }, [loadPeriods]);
+
+  const loadPayrolls = useCallback(async (pid) => {
+    setLoading(true);
+    try {
+      const rows = await getPayrolls({ payrollPeriodId: pid }, accessToken);
+      setData(Array.isArray(rows) ? rows : []);
+    } catch {
+      setData([]);
+    } finally {
+      setLoading(false);
+    }
   }, [accessToken]);
 
-  useEffect(() => { loadPeriods(); loadEmployees(); }, [loadPeriods, loadEmployees]);
-
   useEffect(() => {
-    if (!periodId) return;
-    setLoading(true);
-    getPayrolls({ payrollPeriodId: periodId }, accessToken)
-      .then(setData)
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [periodId, accessToken]);
+    if (!periodId) {
+      setData([]);
+      setGenMessage('');
+      return;
+    }
 
-  const openCreate = () => {
-    setForm({ payrollPeriodId: periodId, employeeId: '', totalCalendarDays: '', payableDays: '', absentDays: 0, halfDays: 0, paidLeaveDays: 0, lateHalfDayDeductions: 0, lateFullDayDeductions: 0, overtimeMinutes: 0, grossEarnings: 0, totalDeductions: 0, overtimeAmount: 0, bonusIncentiveAmount: 0, netSalary: 0 });
-    setError(''); setCreateOpen(true);
-  };
+    let cancelled = false;
+    const run = async () => {
+      setGenerating(true);
+      setGenMessage('Generating payroll for active employees...');
+      try {
+        const employees = await getEmployees(accessToken);
+        const active = (Array.isArray(employees) ? employees : []).filter((e) => {
+          const status = (e.employmentStatus || e.status || 'active').toLowerCase();
+          return status === 'active';
+        });
+
+        const results = await Promise.allSettled(
+          active.map((e) => generatePayroll({ payrollPeriodId: periodId, employeeId: e.id }, accessToken))
+        );
+
+        if (cancelled) return;
+        let created = 0;
+        let alreadyExists = 0;
+        let missingStructure = 0;
+        let failed = 0;
+        const missingNames = [];
+        results.forEach((r, idx) => {
+          if (r.status === 'fulfilled') {
+            created += 1;
+            return;
+          }
+          const msg = (r.reason?.message || '').toLowerCase();
+          if (msg.includes('already exists')) {
+            alreadyExists += 1;
+          } else if (msg.includes('no active salary structure')) {
+            missingStructure += 1;
+            const emp = active[idx];
+            if (emp) missingNames.push(`${emp.firstName || ''} ${emp.lastName || ''}`.trim() || emp.employeeCode || `#${emp.id}`);
+          } else {
+            failed += 1;
+          }
+        });
+
+        const parts = [];
+        if (created) parts.push(`${created} generated`);
+        if (alreadyExists) parts.push(`${alreadyExists} already existed`);
+        if (missingStructure) parts.push(`${missingStructure} missing salary structure${missingNames.length ? ` (${missingNames.join(', ')})` : ''}`);
+        if (failed) parts.push(`${failed} failed`);
+        setGenMessage(parts.length ? `Payroll sync: ${parts.join(', ')}.` : 'No active employees found for payroll generation.');
+      } catch (err) {
+        if (!cancelled) setGenMessage(err.message || 'Failed to auto-generate payroll.');
+      } finally {
+        if (!cancelled) {
+          setGenerating(false);
+          await loadPayrolls(periodId);
+        }
+      }
+    };
+
+    run();
+    return () => { cancelled = true; };
+  }, [periodId, accessToken, loadPayrolls]);
 
   const openDetail = async (row) => {
     try {
@@ -59,51 +109,18 @@ export default function PayrollManagementTab() {
     } catch (err) { alert(err.message); }
   };
 
-  const handleCreate = async (e) => {
-    e.preventDefault();
-    setError('');
-    if (!form.employeeId) { setError('Please select an employee'); return; }
-    setSubmitting(true);
-    try {
-      const payload = { ...form };
-      Object.keys(payload).forEach((k) => {
-        if (payload[k] === '' || payload[k] === null) payload[k] = 0;
-      });
-      payload.payrollPeriodId = periodId;
-      await createPayroll(payload, accessToken);
-      setCreateOpen(false);
-      setPeriodId(periodId);
-    } catch (err) { setError(err.message || 'Failed to create'); }
-    finally { setSubmitting(false); }
-  };
-
-  const handleGenerate = async (e) => {
-    e.preventDefault();
-    setGenError('');
-    if (!genEmployeeId) { setGenError('Please select an employee'); return; }
-    setGenSubmitting(true);
-    try {
-      await generatePayroll({ payrollPeriodId: periodId, employeeId: Number(genEmployeeId) }, accessToken);
-      setGenOpen(false);
-      setGenEmployeeId('');
-      setPeriodId(periodId);
-      alert('Payroll generated successfully.');
-    } catch (err) { setGenError(err.message || 'Failed to generate payroll'); }
-    finally { setGenSubmitting(false); }
-  };
-
   const handleStatus = async (row, status) => {
     try {
       await updatePayrollStatus(row.id, status, accessToken);
-      setPeriodId(periodId);
-      if (detailOpen && detail) setDetail({ ...detail, status });
+      if (periodId) await loadPayrolls(periodId);
+      if (detailOpen && detail && detail.id === row.id) setDetail({ ...detail, status });
     } catch (err) { alert(err.message); }
   };
 
   const handleDelete = async (row) => {
     if (row.status !== 'generated') { alert('Only generated payrolls can be deleted'); return; }
     if (!confirm('Delete this payroll record?')) return;
-    try { await deletePayroll(row.id, accessToken); setPeriodId(periodId); } catch (err) { alert(err.message); }
+    try { await deletePayroll(row.id, accessToken); if (periodId) await loadPayrolls(periodId); } catch (err) { alert(err.message); }
   };
 
   const statusColor = { draft: '#6b7280', generated: '#3b82f6', locked: '#16a34a', paid: '#8b5cf6' };
@@ -138,60 +155,23 @@ export default function PayrollManagementTab() {
             <option value="">Select Payroll Period</option>
             {periods.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
-          <button className={styles.primaryBtn} onClick={openCreate} disabled={!periodId}>+ Add Payroll</button>
-          <button className={styles.cancelBtn} onClick={() => { setGenEmployeeId(''); setGenError(''); setGenOpen(true); }} disabled={!periodId} style={{ border: '1px solid #D4AF37', color: '#D4AF37', fontWeight: 600 }}>Generate Payroll</button>
         </div>
       </div>
 
-      {!periodId ? <div className={styles.emptyText} style={{ textAlign: 'center', color: '#9ca3af', padding: 40 }}>Select a payroll period to view or create payroll records.</div> : (
-        loading ? <div className={styles.loading}>Loading...</div> : <Table columns={columns} data={data} onRowClick={openDetail} emptyMessage="No payroll records for this period" />
+      {genMessage && <div style={{ marginBottom: 12, fontSize: 13, color: generating ? '#92400e' : '#6b7280' }}>{genMessage}</div>}
+
+      {!periodId ? <div className={styles.emptyText} style={{ textAlign: 'center', color: '#9ca3af', padding: 40 }}>Select a payroll period to view payroll records.</div> : (
+        (loading || generating) ? <div className={styles.loading}>{generating ? 'Generating payroll...' : 'Loading...'}</div> : <Table columns={columns} data={data} onRowClick={openDetail} emptyMessage="No payroll records for this period" />
       )}
-
-      <Modal isOpen={createOpen} onClose={() => setCreateOpen(false)} title="New Payroll Record" width={560}>
-        <form onSubmit={handleCreate} className={styles.form}>
-          {error && <div className={styles.error}>{error}</div>}
-          <FormField label="Employee" type="select" value={form.employeeId} onChange={(e) => setForm({ ...form, employeeId: e.target.value })} options={employees.map((e) => ({ value: e.id, label: `${e.firstName} ${e.lastName || ''}` }))} required />
-          <div className={styles.formGrid}>
-            <FormField label="Calendar Days" type="number" value={form.totalCalendarDays} onChange={(e) => setForm({ ...form, totalCalendarDays: Number(e.target.value) })} />
-            <FormField label="Payable Days" type="number" value={form.payableDays} onChange={(e) => setForm({ ...form, payableDays: Number(e.target.value) })} />
-            <FormField label="Absent Days" type="number" value={form.absentDays} onChange={(e) => setForm({ ...form, absentDays: Number(e.target.value) })} />
-            <FormField label="Half Days" type="number" value={form.halfDays} onChange={(e) => setForm({ ...form, halfDays: Number(e.target.value) })} />
-          </div>
-          <div className={styles.formGrid}>
-            <FormField label="Gross Earnings" type="number" value={form.grossEarnings} onChange={(e) => setForm({ ...form, grossEarnings: Number(e.target.value) })} />
-            <FormField label="Total Deductions" type="number" value={form.totalDeductions} onChange={(e) => setForm({ ...form, totalDeductions: Number(e.target.value) })} />
-            <FormField label="Overtime Amount" type="number" value={form.overtimeAmount} onChange={(e) => setForm({ ...form, overtimeAmount: Number(e.target.value) })} />
-            <FormField label="Bonus / Incentive" type="number" value={form.bonusIncentiveAmount} onChange={(e) => setForm({ ...form, bonusIncentiveAmount: Number(e.target.value) })} />
-            <FormField label="Net Salary" type="number" value={form.netSalary} onChange={(e) => setForm({ ...form, netSalary: Number(e.target.value) })} />
-          </div>
-          <div className={styles.formActions}>
-            <button type="button" className={styles.cancelBtn} onClick={() => setCreateOpen(false)}>Cancel</button>
-            <button type="submit" className={styles.primaryBtn} disabled={submitting}>{submitting ? 'Saving...' : 'Create'}</button>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal isOpen={genOpen} onClose={() => setGenOpen(false)} title="Auto-Generate Payroll" width={480}>
-        <form onSubmit={handleGenerate} className={styles.form}>
-          {genError && <div className={styles.error}>{genError}</div>}
-          <FormField label="Employee" type="select" value={genEmployeeId} onChange={(e) => setGenEmployeeId(e.target.value)} options={employees.map((e) => ({ value: e.id, label: `${e.firstName} ${e.lastName || ''} (${e.employeeCode})` }))} required />
-          <p style={{ margin: 0, fontSize: 12.5, color: '#9ca3af', lineHeight: 1.6 }}>
-            Earnings and deductions will be computed automatically from this employee's active salary structure.
-            Approved bonuses and overtime for the selected period are included.
-          </p>
-          <div className={styles.formActions}>
-            <button type="button" className={styles.cancelBtn} onClick={() => setGenOpen(false)}>Cancel</button>
-            <button type="submit" className={styles.primaryBtn} disabled={genSubmitting}>{genSubmitting ? 'Generating...' : 'Generate'}</button>
-          </div>
-        </form>
-      </Modal>
 
       <Drawer isOpen={detailOpen} onClose={() => setDetailOpen(false)} title={detail ? `Payroll: ${detail.firstName} ${detail.lastName || ''}` : 'Payroll'} width={520}>
         {detail && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div className={styles.detailRow}><span>Period</span><strong>{detail.periodName}</strong></div>
             <div className={styles.detailRow}><span>Employee</span><strong>{detail.firstName} {detail.lastName || ''} ({detail.employeeCode})</strong></div>
-            <div className={styles.detailRow}><span>Payable Days</span><strong>{detail.payableDays}</strong></div>
+            <div className={styles.detailRow}><span>Calendar / Payable Days</span><strong>{detail.totalCalendarDays} / {detail.payableDays}</strong></div>
+            <div className={styles.detailRow}><span>Absent / Half / Paid Leave</span><strong>{Number(detail.absentDays || 0)} / {Number(detail.halfDays || 0)} / {Number(detail.paidLeaveDays || 0)}</strong></div>
+            <div className={styles.detailRow}><span>Late Deductions (Half/Full)</span><strong>{Number(detail.lateHalfDayDeductions || 0)} / {Number(detail.lateFullDayDeductions || 0)}</strong></div>
             <div className={styles.detailRow}><span>Gross Earnings</span><strong>₹{Number(detail.grossEarnings || 0).toLocaleString('en-IN')}</strong></div>
             <div className={styles.detailRow}><span>Total Deductions</span><strong>₹{Number(detail.totalDeductions || 0).toLocaleString('en-IN')}</strong></div>
             <div className={styles.detailRow}><span>Overtime</span><strong>₹{Number(detail.overtimeAmount || 0).toLocaleString('en-IN')}</strong></div>

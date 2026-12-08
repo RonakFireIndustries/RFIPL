@@ -1,6 +1,9 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import path from "path";
+import fs from "fs";
+import { fileURLToPath } from "url";
 import connectDB from "./config/db.js";
 import employeeRoutes from "./routes/employeesRoutes.js";
 import departmentRoutes from "./routes/departmentsRoutes.js";
@@ -67,6 +70,11 @@ import webhookRoutes from "./routes/webhookRoutes.js";
 
 dotenv.config();
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const uploadsDir = path.join(__dirname, "uploads");
+fs.mkdirSync(uploadsDir, { recursive: true });
+
 const app = express();
 const allowedOrigins = (process.env.CORS_ORIGINS ||
   "https://rfipl.ronakfire.com,http://localhost:5173")
@@ -86,11 +94,13 @@ app.use(cors({
 }));
 // Keep the exact request body so HMAC webhook signatures can be verified.
 app.use(express.json({
-  limit: "2mb",
+  limit: "10mb",
   verify: (req, res, buf) => {
     req.rawBody = buf.toString("utf8");
   },
 }));
+
+app.use("/uploads", express.static(uploadsDir));
 
 app.get("/", (req, res) => {
   res.send("API is running...");

@@ -76,25 +76,17 @@ router.post("/generate", async (req, res) => {
         const computed = [];
         const computedByCode = {};
 
-        const fixedEarnings = components
-            .filter((c) => c.componentType === "earning")
-            .reduce((sum, c) => {
-                if (c.structureCalcType === "fixed") {
-                    if (!isNaN(Number(c.amount))) {
-                        const val = Math.round(Number(c.amount) * 100) / 100;
-                        computedByCode[c.componentCode] = val;
-                        computed.push({ ...c, calculatedAmount: val });
-                        return sum + val;
-                    }
-                }
-                if (c.structureCalcType === "manual") {
-                    const val = !isNaN(Number(c.amount)) ? Math.round(Number(c.amount) * 100) / 100 : 0;
-                    computedByCode[c.componentCode] = val;
-                    computed.push({ ...c, calculatedAmount: val });
-                    return sum + val;
-                }
-                return sum;
-            }, 0);
+        let fixedEarnings = 0;
+        for (const c of components) {
+            if (c.structureCalcType === "fixed" || c.structureCalcType === "manual") {
+                const raw = Number(c.amount);
+                const val = !isNaN(raw) ? Math.round(raw * 100) / 100 : 0;
+                computedByCode[c.componentCode] = val;
+                computed.push({ ...c, calculatedAmount: val });
+                if (c.componentType === "earning") fixedEarnings += val;
+            }
+        }
+        fixedEarnings = Math.round(fixedEarnings * 100) / 100;
 
         for (const comp of components) {
             if (computed.find((x) => x.salaryComponentId === comp.salaryComponentId)) continue;
@@ -111,13 +103,36 @@ router.post("/generate", async (req, res) => {
         }
 
         let grossEarnings = 0;
-        let totalDeductions = 0;
+        let componentDeductions = 0;
         for (const comp of computed) {
             if (comp.componentType === "earning") grossEarnings += comp.calculatedAmount;
-            else totalDeductions += comp.calculatedAmount;
+            else componentDeductions += comp.calculatedAmount;
         }
         grossEarnings = Math.round(grossEarnings * 100) / 100;
-        totalDeductions = Math.round(totalDeductions * 100) / 100;
+        componentDeductions = Math.round(componentDeductions * 100) / 100;
+
+        const [ruleRows] = await pool.query(
+            "SELECT lateHalfDayThreshold, lateFullDayThreshold FROM attendance_rules ORDER BY id DESC LIMIT 1"
+        );
+        const lateHalfDayThreshold = ruleRows.length > 0 ? Number(ruleRows[0].lateHalfDayThreshold) : 3;
+        const lateFullDayThreshold = ruleRows.length > 0 ? Number(ruleRows[0].lateFullDayThreshold) : 5;
+
+        const [attRows] = await pool.query(
+            `SELECT status, COUNT(*) AS cnt
+             FROM attendance_records
+             WHERE employeeId = ? AND attendanceDate BETWEEN ? AND ?
+             GROUP BY status`,
+            [employeeId, period.startDate, period.endDate]
+        );
+        const attCounts = {};
+        for (const r of attRows) attCounts[r.status] = Number(r.cnt || 0);
+        const absentDays = Number(attCounts.absent || 0);
+        const paidLeaveDays = Number(attCounts.leave || 0);
+        const halfDays = Number(attCounts.half_day || 0);
+        const lateCount = Number(attCounts.late || 0);
+        const lateFullDayDeductions = lateCount >= lateFullDayThreshold ? 1 : 0;
+        const lateHalfDayDeductions = (lateCount >= lateHalfDayThreshold && lateCount < lateFullDayThreshold) ? 1 : 0;
+        const lateDeductionDays = (lateFullDayDeductions * 1) + (lateHalfDayDeductions * 0.5);
 
         let bonusIncentiveAmount = 0;
         const [bonuses] = await pool.query(
@@ -142,13 +157,19 @@ router.post("/generate", async (req, res) => {
         }
 
         const totalCalendarDays = daysInPeriod(period.startDate, period.endDate);
+        const unpaidDays = absentDays + (halfDays * 0.5) + lateDeductionDays;
+        const payableDays = Math.max(0, Math.round((totalCalendarDays - unpaidDays) * 100) / 100);
+        const attendanceDeductionAmount = totalCalendarDays > 0
+            ? Math.round((grossEarnings / totalCalendarDays) * unpaidDays * 100) / 100
+            : 0;
+        const totalDeductions = Math.round((componentDeductions + attendanceDeductionAmount) * 100) / 100;
         const netSalary = Math.round((grossEarnings + overtimeAmount + bonusIncentiveAmount - totalDeductions) * 100) / 100;
 
         const [result] = await pool.query(
-            `INSERT INTO payrolls (payrollPeriodId, employeeId, totalCalendarDays, payableDays, overtimeMinutes,
+            `INSERT INTO payrolls (payrollPeriodId, employeeId, totalCalendarDays, payableDays, absentDays, halfDays, paidLeaveDays, lateHalfDayDeductions, lateFullDayDeductions, overtimeMinutes,
                 grossEarnings, totalDeductions, overtimeAmount, bonusIncentiveAmount, netSalary, status, generatedAt)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'generated', NOW())`,
-            [payrollPeriodId, employeeId, totalCalendarDays, totalCalendarDays, overtimeMinutes,
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'generated', NOW())`,
+            [payrollPeriodId, employeeId, totalCalendarDays, payableDays, absentDays, halfDays, paidLeaveDays, lateHalfDayDeductions, lateFullDayDeductions, overtimeMinutes,
                 grossEarnings, totalDeductions, overtimeAmount, bonusIncentiveAmount, netSalary]
         );
         const payrollId = result.insertId;
@@ -160,6 +181,29 @@ router.post("/generate", async (req, res) => {
                  VALUES (?, ?, ?, ?, ?, ?, ?)`,
                 [payrollId, comp.salaryComponentId, comp.componentName, comp.componentCode, comp.componentType, comp.calculatedAmount,
                     details ? JSON.stringify(details) : null]
+            );
+        }
+
+        if (attendanceDeductionAmount > 0) {
+            await pool.query(
+                `INSERT INTO payroll_items (payrollId, salaryComponentId, componentName, componentCode, componentType, calculatedAmount, calculationDetails)
+                 VALUES (?, NULL, ?, ?, 'deduction', ?, ?)`,
+                [
+                    payrollId,
+                    'Attendance Deduction',
+                    'ATT_DED',
+                    attendanceDeductionAmount,
+                    JSON.stringify({
+                        absentDays,
+                        halfDays,
+                        paidLeaveDays,
+                        lateCount,
+                        lateHalfDayDeductions,
+                        lateFullDayDeductions,
+                        unpaidDays,
+                        perDay: totalCalendarDays > 0 ? Math.round((grossEarnings / totalCalendarDays) * 100) / 100 : 0,
+                    }),
+                ]
             );
         }
 

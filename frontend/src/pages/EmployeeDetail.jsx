@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { API_ORIGIN } from '@/api/client';
 import { getEmployee } from '@/api/employees';
 import { getBankDetailsByEmployee } from '@/api/bankDetails';
 import { getDocumentsByEmployee, createDocument, updateDocument, deleteDocument } from '@/api/documents';
@@ -10,6 +11,7 @@ import { getSalaryStructures, createSalaryStructure, updateSalaryStructure, dele
 import { getOvertimeRates } from '@/api/overtimeRates';
 import { getShifts } from '@/api/shifts';
 import { getSalaryStructuresMaster } from '@/api/salaryStructureMaster';
+import { getUser, updateUser } from '@/api/users';
 import Accordion from '@/components/ui/Accordion';
 import Drawer from '@/components/ui/Drawer';
 import FormField from '@/components/ui/FormField';
@@ -27,6 +29,10 @@ export default function EmployeeDetail() {
   const [shifts, setShifts] = useState([]);
   const [salaries, setSalaries] = useState([]);
   const [otRates, setOtRates] = useState([]);
+  const [loginUser, setLoginUser] = useState(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwMsg, setPwMsg] = useState('');
   const [loading, setLoading] = useState(true);
   const [drawer, setDrawer] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -61,6 +67,16 @@ export default function EmployeeDetail() {
       setOtRates(Array.isArray(o) ? o : []);
       setShiftOptions(Array.isArray(shifts) ? shifts : []);
       setStructureOptions(Array.isArray(structs) ? structs : []);
+      if (e?.userId) {
+        try {
+          const u = await getUser(e.userId, accessToken);
+          setLoginUser(u);
+        } catch {
+          setLoginUser(null);
+        }
+      } else {
+        setLoginUser(null);
+      }
     } catch { navigate('/employees'); }
     setLoading(false);
   }, [id, accessToken, navigate]);
@@ -75,10 +91,12 @@ export default function EmployeeDetail() {
     else if (type === 'document') setForm(data ? {
       documentType: data.documentType,
       documentName: data.documentName,
-      filePath: data.filePath,
+      filePath: data.filePath || '',
+      fileName: '',
+      fileData: '',
       issuedDate: data.issuedDate?.split('T')[0] || '',
       expiryDate: data.expiryDate?.split('T')[0] || '',
-    } : { documentType: '', documentName: '', filePath: '', issuedDate: '', expiryDate: '' });
+    } : { documentType: '', documentName: '', filePath: '', fileName: '', fileData: '', issuedDate: '', expiryDate: '' });
     else if (type === 'shift') setForm(data ? {
       shiftId: String(data.shiftId),
       effectiveFrom: data.effectiveFrom?.split('T')[0] || '',
@@ -108,12 +126,18 @@ export default function EmployeeDetail() {
 
   const handleDocumentSubmit = async (e) => {
     e.preventDefault();
+    if (!editing && !form.fileData) {
+      setError('Please select a file to upload');
+      return;
+    }
     setSubmitting(true);
     try {
       const payload = {
         documentType: form.documentType,
-        documentName: form.documentName,
+        documentName: form.documentName || form.fileName,
         filePath: form.filePath,
+        fileName: form.fileName,
+        fileData: form.fileData || null,
         issuedDate: form.issuedDate || null,
         expiryDate: form.expiryDate || null,
       };
@@ -173,10 +197,31 @@ export default function EmployeeDetail() {
     } catch (err) { alert(err.message); }
   };
 
+  const handlePasswordReset = async (e) => {
+    e.preventDefault();
+    if (!loginUser?.id || !newPassword) return;
+    setPwSaving(true);
+    setPwMsg('');
+    try {
+      await updateUser(loginUser.id, { email: loginUser.email, password: newPassword, isActive: !!loginUser.isActive }, accessToken);
+      setPwMsg('Password updated successfully.');
+      setNewPassword('');
+    } catch (err) {
+      setPwMsg(err.message || 'Failed to update password');
+    } finally {
+      setPwSaving(false);
+    }
+  };
+
   if (loading) return <div className={styles.loading}>Loading employee...</div>;
   if (!emp) return null;
 
   const statusColor = { active: '#16a34a', inactive: '#6b7280', resigned: '#f59e0b', terminated: '#DC2626', on_notice: '#3b82f6' };
+  const resolveFileUrl = (filePath) => {
+    if (!filePath) return '';
+    if (/^https?:\/\//i.test(filePath)) return filePath;
+    return `${API_ORIGIN}${filePath.startsWith('/') ? '' : '/'}${filePath}`;
+  };
 
   const sections = [
     {
@@ -200,6 +245,41 @@ export default function EmployeeDetail() {
           <InfoRow label="Employment Type" value={emp.employmentType} />
           <InfoRow label="Status" value={<span style={{ color: statusColor[emp.employmentStatus], fontWeight: 600, textTransform: 'capitalize' }}>{emp.employmentStatus?.replace('_', ' ')}</span>} />
         </div>
+      ),
+    },
+    {
+      title: 'Login Details',
+      content: loginUser ? (
+        <div>
+          <div className={styles.infoGrid}>
+            <InfoRow label="Login Email" value={loginUser.email} />
+            <InfoRow label="Account Status" value={<span style={{ color: loginUser.isActive ? '#16a34a' : '#dc2626', fontWeight: 600 }}>{loginUser.isActive ? 'Active' : 'Inactive'}</span>} />
+            <InfoRow label="Roles" value={Array.isArray(loginUser.roles) && loginUser.roles.length ? loginUser.roles.map((r) => r.name).join(', ') : '-'} />
+            <InfoRow label="Last Login" value={loginUser.lastLoginAt ? new Date(loginUser.lastLoginAt).toLocaleString('en-IN') : 'Never'} />
+            <InfoRow label="User ID" value={loginUser.id} />
+            <InfoRow label="Password" value={<span style={{ color: '#6b7280' }}>Hidden (stored as a secure hash; cannot be viewed)</span>} />
+          </div>
+          <form onSubmit={handlePasswordReset} style={{ marginTop: 14, display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <label style={{ fontSize: 12, color: '#6b7280', fontWeight: 500 }}>Set New Password</label>
+              <input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Enter new password"
+                minLength={6}
+                required
+                style={{ padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 13, minWidth: 220 }}
+              />
+            </div>
+            <button type="submit" className={styles.editLink} disabled={pwSaving || !newPassword} style={{ marginTop: 0 }}>
+              {pwSaving ? 'Saving...' : 'Update Password'}
+            </button>
+            {pwMsg && <span style={{ fontSize: 12, color: pwMsg.toLowerCase().includes('success') ? '#16a34a' : '#dc2626' }}>{pwMsg}</span>}
+          </form>
+        </div>
+      ) : (
+        <p className={styles.emptyText}>{emp.userId ? 'Login details could not be loaded.' : 'No login account linked to this employee.'}</p>
       ),
     },
     {
@@ -240,17 +320,31 @@ export default function EmployeeDetail() {
         <div>
           {docs.length > 0 ? (
             <div className={styles.docList}>
-              {docs.map((d) => (
-                <div key={d.id} className={styles.docItem}>
-                  <span className={styles.docType}>{d.documentType}</span>
-                  <span>{d.documentName}</span>
-                  {d.issuedDate && <span className={styles.docDate}>Issued: {d.issuedDate.split('T')[0]}</span>}
-                  <div className={styles.docActions}>
-                    <button className={styles.rowBtn} onClick={() => openDrawer('document', d)}>Edit</button>
-                    <button className={styles.rowBtnDanger} onClick={() => handleDelete('document', d)}>Delete</button>
+              {docs.map((d) => {
+                const url = resolveFileUrl(d.filePath);
+                const isImage = /\.(jpg|jpeg|png|gif|webp|bmp)$/i.test(d.filePath || d.documentName || '');
+                return (
+                  <div key={d.id} className={styles.docItem}>
+                    <span className={styles.docType}>{d.documentType}</span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                      {isImage && url ? <a href={url} target="_blank" rel="noreferrer"><img src={url} alt={d.documentName} style={{ width: 34, height: 34, objectFit: 'cover', borderRadius: 4, border: '1px solid #e5e7eb', flexShrink: 0 }} /></a> : null}
+                      {url ? (
+                        <a href={url} target="_blank" rel="noreferrer" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#2563eb', textDecoration: 'underline' }}>
+                          {d.documentName}
+                        </a>
+                      ) : (
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.documentName}</span>
+                      )}
+                    </span>
+                    {d.issuedDate && <span className={styles.docDate}>Issued: {d.issuedDate.split('T')[0]}</span>}
+                    <div className={styles.docActions}>
+                      {url && <a className={styles.rowBtn} href={url} target="_blank" rel="noreferrer" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>View</a>}
+                      <button className={styles.rowBtn} onClick={() => openDrawer('document', d)}>Edit</button>
+                      <button className={styles.rowBtnDanger} onClick={() => handleDelete('document', d)}>Delete</button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : <p className={styles.emptyText}>No documents uploaded</p>}
           <button className={styles.editLink} onClick={() => openDrawer('document')}>+ Add Document</button>
@@ -360,7 +454,33 @@ export default function EmployeeDetail() {
           <FormField label="Document Type" type="select" value={form.documentType || ''} onChange={(e) => setForm({ ...form, documentType: e.target.value })}
             required options={[{ value: 'aadhaar', label: 'Aadhaar' }, { value: 'pan', label: 'PAN' }, { value: 'resume', label: 'Resume' }, { value: 'offer_letter', label: 'Offer Letter' }, { value: 'other', label: 'Other' }]} />
           <FormField label="Document Name" value={form.documentName || ''} onChange={(e) => setForm({ ...form, documentName: e.target.value })} required />
-          <FormField label="File Path" value={form.filePath || ''} onChange={(e) => setForm({ ...form, filePath: e.target.value })} required placeholder="/uploads/document.pdf" />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <label style={{ fontSize: 13, fontWeight: 500, color: '#374151' }}>File {editing ? '(leave empty to keep current)' : ''}{!editing && <span style={{ color: '#dc2626' }}> *</span>}</label>
+            <input
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) {
+                  setForm((prev) => ({ ...prev, fileName: '', fileData: '' }));
+                  return;
+                }
+                const reader = new FileReader();
+                reader.onload = () => {
+                  setForm((prev) => ({
+                    ...prev,
+                    fileName: file.name,
+                    fileData: String(reader.result || ''),
+                    documentName: prev.documentName || file.name.replace(/\.[^.]+$/, ''),
+                  }));
+                };
+                reader.readAsDataURL(file);
+              }}
+              style={{ padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 13, background: '#fff' }}
+            />
+            {form.fileName && <span style={{ fontSize: 12, color: '#6b7280' }}>Selected: {form.fileName}</span>}
+            {!form.fileName && form.filePath && <span style={{ fontSize: 12, color: '#6b7280' }}>Current: {form.filePath}</span>}
+          </div>
           <div className={modStyles.formGrid}>
             <FormField label="Issued Date" type="date" value={form.issuedDate || ''} onChange={(e) => setForm({ ...form, issuedDate: e.target.value })} />
             <FormField label="Expiry Date" type="date" value={form.expiryDate || ''} onChange={(e) => setForm({ ...form, expiryDate: e.target.value })} />

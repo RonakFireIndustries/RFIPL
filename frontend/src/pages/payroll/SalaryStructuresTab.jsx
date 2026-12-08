@@ -99,7 +99,7 @@ export default function SalaryStructuresTab() {
   };
 
   const columns = [
-    { key: 'NAME', label: 'Name' },
+    { key: 'name', label: 'Name' },
     { key: 'description', label: 'Description' },
     { key: 'isActive', label: 'Status', width: '100px', render: (v) => <span className={v ? styles.badgeGreen : styles.badgeGray}>{v ? 'Active' : 'Inactive'}</span> },
     { key: 'id', label: '', width: '150px', render: (_, row) => (

@@ -7,6 +7,8 @@ const BASE_URL = RAW_API_URL.replace(/\/+$/, '').endsWith('/api')
   ? RAW_API_URL.replace(/\/+$/, '')
   : `${RAW_API_URL.replace(/\/+$/, '')}/api`;
 
+export const API_ORIGIN = BASE_URL.replace(/\/api$/, '');
+
 function normalizeKeys(value) {
   if (Array.isArray(value)) return value.map(normalizeKeys);
   if (value && typeof value === 'object') {

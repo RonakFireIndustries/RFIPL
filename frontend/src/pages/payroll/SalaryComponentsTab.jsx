@@ -81,8 +81,8 @@ export default function SalaryComponentsTab() {
   };
 
   const columns = [
-    { key: 'CODE', label: 'Code', width: '90px' },
-    { key: 'NAME', label: 'Name' },
+    { key: 'code', label: 'Code', width: '90px' },
+    { key: 'name', label: 'Name' },
     { key: 'componentType', label: 'Type', width: '100px', render: (v) => <span className={v === 'earning' ? styles.badgeGreen : styles.badgeRed}>{v}</span> },
     { key: 'calculationType', label: 'Calculation', width: '110px' },
     { key: 'isTaxable', label: 'Taxable', width: '80px', render: (v) => v ? 'Yes' : 'No' },
