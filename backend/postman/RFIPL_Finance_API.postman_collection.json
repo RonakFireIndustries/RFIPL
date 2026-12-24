@@ -1,0 +1,225 @@
+{
+  "info": {
+    "_postman_id": "c7f2a91e-4d63-4b0a-9e51-6f8b2c3d4a10",
+    "name": "RFIPL Finance API",
+    "description": "Postman collection for the RFIPL Finance module (core accounting, receivables & payables, expenses & budgets, GST & statutory, HRMS/sales integrations).\n\nSETUP:\n1. Import this file (File > Import)\n2. baseUrl defaults to http://localhost:5000\n3. Apply backend/sql/finance.sql to the MySQL database and start the backend server\n4. Run 'Auth > Login' first. Login auto-saves accessToken as a collection variable; all other requests use Bearer {{accessToken}} automatically.\n5. Seeded account codes: 1110 Cash, 1120 Bank, 1130 Accounts Receivable, 1140 GST Input Credit, 2110 GST Output Liability, 2115 Salary Payable, 2116 Employee Reimbursement Payable, 2120 TDS & Statutory Payable, 2130 Accounts Payable, 4100 Sales Revenue, 5100 COGS, 5210 Salaries & Wages, 5390 Miscellaneous Expenses.\n6. Money is in INR DECIMAL(14,2); tax rates are in basis points (1800 = 18%).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "accessToken", "value": "" },
+    { "key": "accountId", "value": "1" },
+    { "key": "costCenterId", "value": "1" },
+    { "key": "fiscalYearId", "value": "1" },
+    { "key": "journalId", "value": "1" },
+    { "key": "receivableId", "value": "1" },
+    { "key": "payableId", "value": "1" },
+    { "key": "expenseVoucherId", "value": "1" },
+    { "key": "budgetId", "value": "1" },
+    { "key": "taxConfigId", "value": "1" },
+    { "key": "taxTransactionId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"test.user@rfipl.com\",\n  \"password\": \"Test@123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.accessToken) { pm.collectionVariables.set('accessToken', json.accessToken); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Dashboard & Reports",
+      "item": [
+        {
+          "name": "Finance Dashboard",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/dashboard", "host": ["{{baseUrl}}"], "path": ["api", "finance", "dashboard"] } }
+        },
+        {
+          "name": "Trial Balance",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/reports/trial-balance", "host": ["{{baseUrl}}"], "path": ["api", "finance", "reports", "trial-balance"] } }
+        },
+        {
+          "name": "Profit & Loss",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/reports/profit-and-loss?from=2026-04-01&to=2027-03-31", "host": ["{{baseUrl}}"], "path": ["api", "finance", "reports", "profit-and-loss"], "query": [{ "key": "from", "value": "2026-04-01" }, { "key": "to", "value": "2027-03-31" }] } }
+        },
+        {
+          "name": "Balance Sheet",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/reports/balance-sheet", "host": ["{{baseUrl}}"], "path": ["api", "finance", "reports", "balance-sheet"] } }
+        },
+        {
+          "name": "Cash Flow",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/reports/cash-flow", "host": ["{{baseUrl}}"], "path": ["api", "finance", "reports", "cash-flow"] } }
+        },
+        {
+          "name": "Budget vs Actual",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/reports/budget-vs-actual?fiscalYearId={{fiscalYearId}}", "host": ["{{baseUrl}}"], "path": ["api", "finance", "reports", "budget-vs-actual"], "query": [{ "key": "fiscalYearId", "value": "{{fiscalYearId}}" }] } }
+        },
+        {
+          "name": "GST Summary",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/reports/gst-summary", "host": ["{{baseUrl}}"], "path": ["api", "finance", "reports", "gst-summary"] } }
+        }
+      ]
+    },
+    {
+      "name": "Chart of Accounts & Master Data",
+      "item": [
+        { "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/accounts", "host": ["{{baseUrl}}"], "path": ["api", "finance", "accounts"] } }, "name": "Get All Accounts" },
+        { "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/accounts/{{accountId}}", "host": ["{{baseUrl}}"], "path": ["api", "finance", "accounts", "{{accountId}}"] } }, "name": "Get Account By Id" },
+        {
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"code\": \"5399\",\n  \"name\": \"Other Miscellaneous Expenses\",\n  \"accountType\": \"expense\",\n  \"accountGroup\": \"Indirect Expenses\",\n  \"openingBalance\": 0,\n  \"gstApplicable\": false,\n  \"isActive\": true\n}" }, "url": { "raw": "{{baseUrl}}/api/finance/accounts", "host": ["{{baseUrl}}"], "path": ["api", "finance", "accounts"] } },
+          "name": "Create Account",
+          "event": [{ "listen": "test", "script": { "exec": ["const j=pm.response.json(); if(j.id){pm.collectionVariables.set('accountId',j.id);}"], "type": "text/javascript" } }]
+        },
+        { "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Other Miscellaneous Expenses (Updated)\"\n}" }, "url": { "raw": "{{baseUrl}}/api/finance/accounts/{{accountId}}", "host": ["{{baseUrl}}"], "path": ["api", "finance", "accounts", "{{accountId}}"] } }, "name": "Update Account" },
+        { "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/accounts/{{accountId}}", "host": ["{{baseUrl}}"], "path": ["api", "finance", "accounts", "{{accountId}}"] } }, "name": "Delete Account" },
+        { "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/cost-centers", "host": ["{{baseUrl}}"], "path": ["api", "finance", "cost-centers"] } }, "name": "Get All Cost Centers" },
+        {
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"code\": \"CC-PLANT-02\",\n  \"name\": \"Plant 2\",\n  \"description\": \"Second manufacturing unit\"\n}" }, "url": { "raw": "{{baseUrl}}/api/finance/cost-centers", "host": ["{{baseUrl}}"], "path": ["api", "finance", "cost-centers"] } },
+          "name": "Create Cost Center",
+          "event": [{ "listen": "test", "script": { "exec": ["const j=pm.response.json(); if(j.id){pm.collectionVariables.set('costCenterId',j.id);}"], "type": "text/javascript" } }]
+        },
+        { "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Plant 2 Operations\"\n}" }, "url": { "raw": "{{baseUrl}}/api/finance/cost-centers/{{costCenterId}}", "host": ["{{baseUrl}}"], "path": ["api", "finance", "cost-centers", "{{costCenterId}}"] } }, "name": "Update Cost Center" },
+        { "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/cost-centers/{{costCenterId}}", "host": ["{{baseUrl}}"], "path": ["api", "finance", "cost-centers", "{{costCenterId}}"] } }, "name": "Delete Cost Center" },
+        { "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/fiscal-years", "host": ["{{baseUrl}}"], "path": ["api", "finance", "fiscal-years"] } }, "name": "Get Fiscal Years" },
+        {
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"FY 2027-28\",\n  \"startDate\": \"2027-04-01\",\n  \"endDate\": \"2028-03-31\"\n}" }, "url": { "raw": "{{baseUrl}}/api/finance/fiscal-years", "host": ["{{baseUrl}}"], "path": ["api", "finance", "fiscal-years"] } },
+          "name": "Create Fiscal Year",
+          "event": [{ "listen": "test", "script": { "exec": ["const j=pm.response.json(); if(j.id){pm.collectionVariables.set('fiscalYearId',j.id);}"], "type": "text/javascript" } }]
+        },
+        { "request": { "method": "PATCH", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"isLocked\": true\n}" }, "url": { "raw": "{{baseUrl}}/api/finance/fiscal-years/{{fiscalYearId}}/lock", "host": ["{{baseUrl}}"], "path": ["api", "finance", "fiscal-years", "{{fiscalYearId}}", "lock"] } }, "name": "Lock Fiscal Year" }
+      ]
+    },
+    {
+      "name": "Journals & General Ledger",
+      "item": [
+        { "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/journals", "host": ["{{baseUrl}}"], "path": ["api", "finance", "journals"] } }, "name": "Get All Journals" },
+        { "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/journals/{{journalId}}", "host": ["{{baseUrl}}"], "path": ["api", "finance", "journals", "{{journalId}}"] } }, "name": "Get Journal By Id (with Lines)" },
+        {
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"journalDate\": \"2026-12-24\",\n  \"journalType\": \"journal\",\n  \"description\": \"Office utility payment\",\n  \"referenceNo\": \"UTIL-DEC-2026\",\n  \"status\": \"posted\",\n  \"lines\": [\n    { \"accountCode\": \"5330\", \"debit\": 5000, \"credit\": 0, \"narration\": \"Electricity bill\" },\n    { \"accountCode\": \"1120\", \"debit\": 0, \"credit\": 5000, \"narration\": \"Paid from bank\" }\n  ]\n}" }, "url": { "raw": "{{baseUrl}}/api/finance/journals", "host": ["{{baseUrl}}"], "path": ["api", "finance", "journals"] } },
+          "name": "Create Journal (Balanced)",
+          "event": [{ "listen": "test", "script": { "exec": ["const j=pm.response.json(); if(j.id){pm.collectionVariables.set('journalId',j.id);}"], "type": "text/javascript" } }]
+        },
+        { "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/journals/{{journalId}}/post", "host": ["{{baseUrl}}"], "path": ["api", "finance", "journals", "{{journalId}}", "post"] } }, "name": "Post Journal" },
+        { "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/journals/{{journalId}}/cancel", "host": ["{{baseUrl}}"], "path": ["api", "finance", "journals", "{{journalId}}", "cancel"] } }, "name": "Cancel Journal (Reversing Entry)" },
+        { "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/journals/{{journalId}}", "host": ["{{baseUrl}}"], "path": ["api", "finance", "journals", "{{journalId}}"] } }, "name": "Delete Draft Journal" },
+        { "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/ledger?accountCode=1120", "host": ["{{baseUrl}}"], "path": ["api", "finance", "ledger"], "query": [{ "key": "accountCode", "value": "1120" }] } }, "name": "Get General Ledger (Bank, with Running Balance)" }
+      ]
+    },
+    {
+      "name": "Receivables",
+      "item": [
+        { "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/receivables", "host": ["{{baseUrl}}"], "path": ["api", "finance", "receivables"] } }, "name": "Get All Receivables" },
+        { "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/receivables/{{receivableId}}", "host": ["{{baseUrl}}"], "path": ["api", "finance", "receivables", "{{receivableId}}"] } }, "name": "Get Receivable By Id (with Payments)" },
+        {
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"documentNumber\": \"AR-2026-0001\",\n  \"documentDate\": \"2026-12-24\",\n  \"dueDate\": \"2027-01-23\",\n  \"customerName\": \"Acme Industries Pvt Ltd\",\n  \"customerGstin\": \"27AABCA1234F1Z5\",\n  \"taxableAmount\": 100000,\n  \"gstAmount\": 18000,\n  \"totalAmount\": 118000,\n  \"status\": \"posted\"\n}" }, "url": { "raw": "{{baseUrl}}/api/finance/receivables", "host": ["{{baseUrl}}"], "path": ["api", "finance", "receivables"] } },
+          "name": "Create Receivable (posts Sales + GST Output)",
+          "event": [{ "listen": "test", "script": { "exec": ["const j=pm.response.json(); if(j.id){pm.collectionVariables.set('receivableId',j.id);}"], "type": "text/javascript" } }]
+        },
+        {
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"receiptNumber\": \"RCT-2026-0001\",\n  \"paymentDate\": \"2026-12-24\",\n  \"amount\": 50000,\n  \"paymentMethod\": \"bank_transfer\",\n  \"remarks\": \"Part payment\"\n}" }, "url": { "raw": "{{baseUrl}}/api/finance/receivables/{{receivableId}}/payments", "host": ["{{baseUrl}}"], "path": ["api", "finance", "receivables", "{{receivableId}}", "payments"] } },
+          "name": "Record Customer Receipt"
+        },
+        { "request": { "method": "PATCH", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/receivables/{{receivableId}}/cancel", "host": ["{{baseUrl}}"], "path": ["api", "finance", "receivables", "{{receivableId}}", "cancel"] } }, "name": "Cancel Receivable (no receipts only)" },
+        { "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/receivables/{{receivableId}}", "host": ["{{baseUrl}}"], "path": ["api", "finance", "receivables", "{{receivableId}}"] } }, "name": "Delete Draft Receivable" }
+      ]
+    },
+    {
+      "name": "Payables",
+      "item": [
+        { "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/payables", "host": ["{{baseUrl}}"], "path": ["api", "finance", "payables"] } }, "name": "Get All Payables" },
+        { "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/payables/{{payableId}}", "host": ["{{baseUrl}}"], "path": ["api", "finance", "payables", "{{payableId}}"] } }, "name": "Get Payable By Id (with Payments)" },
+        {
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"documentNumber\": \"AP-2026-0001\",\n  \"documentDate\": \"2026-12-24\",\n  \"dueDate\": \"2027-01-23\",\n  \"supplierName\": \"Acme Metals Pvt Ltd\",\n  \"supplierGstin\": \"27AAACA1234B1Z9\",\n  \"taxableAmount\": 50000,\n  \"gstAmount\": 9000,\n  \"totalAmount\": 59000,\n  \"expenseAccountCode\": \"5100\",\n  \"status\": \"posted\"\n}" }, "url": { "raw": "{{baseUrl}}/api/finance/payables", "host": ["{{baseUrl}}"], "path": ["api", "finance", "payables"] } },
+          "name": "Create Payable (posts Expense + GST Input)",
+          "event": [{ "listen": "test", "script": { "exec": ["const j=pm.response.json(); if(j.id){pm.collectionVariables.set('payableId',j.id);}"], "type": "text/javascript" } }]
+        },
+        {
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"paymentNumber\": \"PAY-2026-0001\",\n  \"paymentDate\": \"2026-12-24\",\n  \"amount\": 59000,\n  \"paymentMethod\": \"bank_transfer\",\n  \"remarks\": \"Supplier settlement\"\n}" }, "url": { "raw": "{{baseUrl}}/api/finance/payables/{{payableId}}/payments", "host": ["{{baseUrl}}"], "path": ["api", "finance", "payables", "{{payableId}}", "payments"] } },
+          "name": "Record Supplier Payment"
+        },
+        { "request": { "method": "PATCH", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/payables/{{payableId}}/cancel", "host": ["{{baseUrl}}"], "path": ["api", "finance", "payables", "{{payableId}}", "cancel"] } }, "name": "Cancel Payable (no payments only)" },
+        { "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/payables/{{payableId}}", "host": ["{{baseUrl}}"], "path": ["api", "finance", "payables", "{{payableId}}"] } }, "name": "Delete Draft Payable" }
+      ]
+    },
+    {
+      "name": "Expense Vouchers",
+      "item": [
+        { "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/expenses", "host": ["{{baseUrl}}"], "path": ["api", "finance", "expenses"] } }, "name": "Get All Expense Vouchers" },
+        { "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/expenses/{{expenseVoucherId}}", "host": ["{{baseUrl}}"], "path": ["api", "finance", "expenses", "{{expenseVoucherId}}"] } }, "name": "Get Expense Voucher By Id" },
+        {
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"voucherNumber\": \"EX-2026-0001\",\n  \"expenseDate\": \"2026-12-24\",\n  \"amount\": 2500,\n  \"gstAmount\": 450,\n  \"paymentMethod\": \"bank_transfer\",\n  \"description\": \"Office stationery and supplies\",\n  \"status\": \"pending_approval\"\n}" }, "url": { "raw": "{{baseUrl}}/api/finance/expenses", "host": ["{{baseUrl}}"], "path": ["api", "finance", "expenses"] } },
+          "name": "Create Expense Voucher",
+          "event": [{ "listen": "test", "script": { "exec": ["const j=pm.response.json(); if(j.id){pm.collectionVariables.set('expenseVoucherId',j.id);}"], "type": "text/javascript" } }]
+        },
+        { "request": { "method": "PATCH", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"post\": true\n}" }, "url": { "raw": "{{baseUrl}}/api/finance/expenses/{{expenseVoucherId}}/approve", "host": ["{{baseUrl}}"], "path": ["api", "finance", "expenses", "{{expenseVoucherId}}", "approve"] } }, "name": "Approve & Post Expense Voucher" },
+        { "request": { "method": "PATCH", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/expenses/{{expenseVoucherId}}/reject", "host": ["{{baseUrl}}"], "path": ["api", "finance", "expenses", "{{expenseVoucherId}}", "reject"] } }, "name": "Reject Expense Voucher" },
+        { "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/expenses/{{expenseVoucherId}}/post", "host": ["{{baseUrl}}"], "path": ["api", "finance", "expenses", "{{expenseVoucherId}}", "post"] } }, "name": "Post Approved Voucher" },
+        { "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/expenses/{{expenseVoucherId}}", "host": ["{{baseUrl}}"], "path": ["api", "finance", "expenses", "{{expenseVoucherId}}"] } }, "name": "Delete Draft Voucher" }
+      ]
+    },
+    {
+      "name": "Budgets",
+      "item": [
+        { "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/budgets?includeActuals=true", "host": ["{{baseUrl}}"], "path": ["api", "finance", "budgets"], "query": [{ "key": "includeActuals", "value": "true" }] } }, "name": "Get Budgets (with Actuals)" },
+        {
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Plant 2 Utilities Budget\",\n  \"fiscalYearId\": {{fiscalYearId}},\n  \"amount\": 500000,\n  \"alertThresholdPct\": 80\n}" }, "url": { "raw": "{{baseUrl}}/api/finance/budgets", "host": ["{{baseUrl}}"], "path": ["api", "finance", "budgets"] } },
+          "name": "Create Budget",
+          "event": [{ "listen": "test", "script": { "exec": ["const j=pm.response.json(); if(j.id){pm.collectionVariables.set('budgetId',j.id);}"], "type": "text/javascript" } }]
+        },
+        { "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"amount\": 600000,\n  \"alertThresholdPct\": 90\n}" }, "url": { "raw": "{{baseUrl}}/api/finance/budgets/{{budgetId}}", "host": ["{{baseUrl}}"], "path": ["api", "finance", "budgets", "{{budgetId}}"] } }, "name": "Update Budget" },
+        { "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/budgets/{{budgetId}}", "host": ["{{baseUrl}}"], "path": ["api", "finance", "budgets", "{{budgetId}}"] } }, "name": "Delete Budget" }
+      ]
+    },
+    {
+      "name": "GST & Statutory",
+      "item": [
+        { "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/taxes/configs", "host": ["{{baseUrl}}"], "path": ["api", "finance", "taxes", "configs"] } }, "name": "Get Tax Configs" },
+        {
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"taxType\": \"gst\",\n  \"code\": \"GST12\",\n  \"name\": \"GST 12%\",\n  \"rateBp\": 1200,\n  \"isActive\": true\n}" }, "url": { "raw": "{{baseUrl}}/api/finance/taxes/configs", "host": ["{{baseUrl}}"], "path": ["api", "finance", "taxes", "configs"] } },
+          "name": "Create Tax Config",
+          "event": [{ "listen": "test", "script": { "exec": ["const j=pm.response.json(); if(j.id){pm.collectionVariables.set('taxConfigId',j.id);}"], "type": "text/javascript" } }]
+        },
+        { "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"rateBp\": 1200\n}" }, "url": { "raw": "{{baseUrl}}/api/finance/taxes/configs/{{taxConfigId}}", "host": ["{{baseUrl}}"], "path": ["api", "finance", "taxes", "configs", "{{taxConfigId}}"] } }, "name": "Update Tax Config" },
+        { "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/taxes/transactions", "host": ["{{baseUrl}}"], "path": ["api", "finance", "taxes", "transactions"] } }, "name": "Get Tax Transactions" },
+        { "request": { "method": "PATCH", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"isFiled\": true,\n  \"filingPeriod\": \"2026-12\"\n}" }, "url": { "raw": "{{baseUrl}}/api/finance/taxes/transactions/{{taxTransactionId}}/file", "host": ["{{baseUrl}}"], "path": ["api", "finance", "taxes", "transactions", "{{taxTransactionId}}", "file"] } }, "name": "Mark Tax Transaction Filed" }
+      ]
+    },
+    {
+      "name": "HRMS & Sales Integrations",
+      "item": [
+        { "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/integrations/status", "host": ["{{baseUrl}}"], "path": ["api", "finance", "integrations", "status"] } }, "name": "Get Integration Status" },
+        { "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/integrations/sync", "host": ["{{baseUrl}}"], "path": ["api", "finance", "integrations", "sync"] } }, "name": "Backfill All Eligible Sources (Idempotent)" },
+        { "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/integrations/payroll/1", "host": ["{{baseUrl}}"], "path": ["api", "finance", "integrations", "payroll", "1"] } }, "name": "Post Payroll By Id" },
+        { "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/integrations/expense-claim/1", "host": ["{{baseUrl}}"], "path": ["api", "finance", "integrations", "expense-claim", "1"] } }, "name": "Post Expense Claim By Id" },
+        { "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/integrations/sales-order/1", "host": ["{{baseUrl}}"], "path": ["api", "finance", "integrations", "sales-order", "1"] } }, "name": "Post Sales Order By Id" },
+        { "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": { "raw": "{{baseUrl}}/api/finance/integrations/invoice/1", "host": ["{{baseUrl}}"], "path": ["api", "finance", "integrations", "invoice", "1"] } }, "name": "Post Invoice By Id" }
+      ]
+    }
+  ]
+}

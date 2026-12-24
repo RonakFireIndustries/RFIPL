@@ -43,8 +43,7 @@ import dailyReportRoutes from "./routes/dailyReportsRoutes.js";
 import performanceRoutes from "./routes/performanceRoutes.js";
 import notificationRoutes from "./routes/notificationsRoutes.js";
 import auditLogRoutes from "./routes/auditLogsRoutes.js";
-import inventoryUnitRoutes from "./routes/inventoryUnitsRoutes.js";
-import inventoryCategoryRoutes from "./routes/inventoryCategoriesRoutes.js";
+
 import supplierRoutes from "./routes/suppliersRoutes.js";
 import rawMaterialRoutes from "./routes/rawMaterialsRoutes.js";
 import rawMaterialStockRoutes from "./routes/rawMaterialStockRoutes.js";
@@ -62,11 +61,12 @@ import finishedStockRoutes from "./routes/finishedStockRoutes.js";
 import customerRoutes from "./routes/customersRoutes.js";
 import salesOrdersRoutes from "./routes/salesOrdersRoutes.js";
 import webhookRoutes from "./routes/webhookRoutes.js";
+import financeRoutes from "./routes/finance/index.js";
 
-// Pending inventory modules (tables not created yet):
-// dispatches, invoices, customer returns, machines, tools, tool assignments,
-// stock transfers, stock adjustments, damage/loss reports and notification
-// rules. Stock locations are intentionally unused (single-store design).
+// Inventory module: Removed for redesign.
+// Other modules (purchase-orders, production, quality, etc.) reference
+// inventory_units/inventory_categories tables directly via SQL JOINs.
+// New inventory module should be created with proper API endpoints.
 
 dotenv.config();
 
@@ -153,8 +153,7 @@ app.use("/api/daily-reports", dailyReportRoutes);
 app.use("/api/performance", performanceRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/audit-logs", auditLogRoutes);
-app.use("/api/inventory-units", inventoryUnitRoutes);
-app.use("/api/inventory-categories", inventoryCategoryRoutes);
+
 app.use("/api/suppliers", supplierRoutes);
 app.use("/api/raw-materials", rawMaterialRoutes);
 app.use("/api/raw-material-stock", rawMaterialStockRoutes);
@@ -172,6 +171,7 @@ app.use("/api/finished-stock", finishedStockRoutes);
 app.use("/api/customers", customerRoutes);
 app.use("/api/sales-orders", salesOrdersRoutes);
 app.use("/api/webhooks", webhookRoutes);
+app.use("/api/finance", financeRoutes);
 
 const PORT = process.env.PORT || 5000;
 

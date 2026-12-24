@@ -1,6 +1,7 @@
 import express from "express";
 import { pool } from "../config/db.js";
 import { authMiddleware } from "../config/auth.js";
+import { postExpenseClaim } from "../utils/financePosting.js";
 
 const router = express.Router();
 
@@ -136,6 +137,15 @@ router.patch("/:id/approve", async (req, res) => {
         else if (status === "rejected") newClaimStatus = "rejected";
         await pool.query("UPDATE expense_claims SET status = ? WHERE id = ?", [newClaimStatus, req.params.id]);
         const [updatedClaim] = await pool.query("SELECT * FROM expense_claims WHERE id = ?", [req.params.id]);
+        // Deep integration: auto-post an idempotent expense journal on accounts approval.
+        if (newClaimStatus === "accounts_approved") {
+            try {
+                const posting = await postExpenseClaim({ claimId: req.params.id, userId: req.user?.id || null });
+                if (!posting.skipped) updatedClaim[0].financeJournalId = posting.journal.id;
+            } catch (financeError) {
+                console.error("Finance expense claim auto-post failed:", financeError.message);
+            }
+        }
         res.json(updatedClaim[0]);
     } catch (error) {
         console.error("Error reviewing expense claim:", error);

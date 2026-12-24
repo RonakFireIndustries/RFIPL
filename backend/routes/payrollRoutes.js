@@ -1,5 +1,6 @@
 import express from "express";
 import { pool } from "../config/db.js";
+import { postPayroll } from "../utils/financePosting.js";
 import { authMiddleware } from "../config/auth.js";
 
 const router = express.Router();
@@ -345,6 +346,15 @@ router.patch("/:id/status", async (req, res) => {
             return res.status(404).json({ message: "Payroll not found" });
         }
         const [updatedPayroll] = await pool.query("SELECT * FROM payrolls WHERE id = ?", [req.params.id]);
+        // Deep integration: auto-post an idempotent salary journal on approval/lock.
+        if (["approved", "locked"].includes(status)) {
+            try {
+                const posting = await postPayroll({ payrollId: req.params.id, userId: req.user?.id || null });
+                if (!posting.skipped) updatedPayroll[0].financeJournalId = posting.journal.id;
+            } catch (financeError) {
+                console.error("Finance payroll auto-post failed:", financeError.message);
+            }
+        }
         res.json(updatedPayroll[0]);
     } catch (error) {
         console.error("Error updating payroll status:", error);
